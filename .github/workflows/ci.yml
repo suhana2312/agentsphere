@@ -63,7 +63,7 @@ jobs:
         working-directory: services/ai-gateway
         run: |
           pip install -r requirements.txt
-          pytest -v
+          python -m pytest -v
       - name: Run AI Safety & Regression Evaluation Gate
         run: python evaluations/run_evals.py
 
