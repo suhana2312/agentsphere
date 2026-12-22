@@ -1,0 +1,92 @@
+name: AgentSphere CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  api-and-postgres-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agentsphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run DB migrations & seed
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/agentsphere
+        run: python database/migrate.py --seed
+      - name: Install & test Express API + Capstone
+        working-directory: services/api
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/agentsphere
+          RUN_DB_TESTS: '1'
+        run: |
+          npm install
+          npm run typecheck
+          npm test
+      - name: Typecheck Worker
+        working-directory: services/worker
+        run: |
+          npm install
+          npm run typecheck
+
+  python-gateway-and-evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install & test FastAPI Gateway + Pipeline
+        working-directory: services/ai-gateway
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+      - name: Run AI Safety & Regression Evaluation Gate
+        run: python evaluations/run_evals.py
+
+  frontend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install, typecheck, and test Next.js web
+        working-directory: apps/web
+        run: |
+          npm install
+          npm run typecheck
+          npm test
+
+  docker-build-check:
+    runs-on: ubuntu-latest
+    needs: [api-and-postgres-tests, python-gateway-and-evals, frontend-tests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose & build images
+        run: |
+          docker compose config
+          docker compose build

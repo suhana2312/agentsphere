@@ -1,0 +1,111 @@
+openapi: 3.1.0
+info:
+  title: AgentSphere Multi-Tenant AI Platform API
+  version: 1.0.0
+  description: REST & SSE APIs for AgentSphere (Auth, Tenants, Agents, Prompts, Workflows, Tools, Knowledge, Executions, Approvals, Usage, Billing Simulation, Audit).
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Local Development
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+security:
+  - bearerAuth: []
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT + refresh token
+      security: []
+      responses:
+        '200': { description: Authenticated session }
+        '401': { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token and issue new access token
+      security: []
+      responses:
+        '200': { description: Rotated tokens }
+  /auth/logout:
+    post:
+      summary: Revoke active session and refresh tokens
+      responses:
+        '200': { description: Logged out }
+  /agents:
+    get:
+      summary: List tenant-scoped agents (paginated)
+      responses:
+        '200': { description: Agent list }
+    post:
+      summary: Create agent and initial version
+      responses:
+        '201': { description: Created agent }
+  /prompts:
+    get:
+      summary: List tenant-scoped prompts
+      responses:
+        '200': { description: Prompt list }
+    post:
+      summary: Create prompt and initial draft version
+      responses:
+        '201': { description: Created prompt }
+  /workflows:
+    get:
+      summary: List tenant-scoped workflows
+      responses:
+        '200': { description: Workflow list }
+    post:
+      summary: Create and validate workflow graph
+      responses:
+        '201': { description: Created workflow }
+  /tools:
+    get:
+      summary: List tenant-scoped tools and schema versions
+      responses:
+        '200': { description: Tool list }
+  /knowledge/documents:
+    post:
+      summary: Upload knowledge document (.pdf, .txt, .md, .docx)
+      responses:
+        '201': { description: Document queued for ingestion }
+  /knowledge/retrieve:
+    post:
+      summary: Tenant-filtered semantic chunk retrieval
+      responses:
+        '200': { description: Ranked chunks }
+  /executions:
+    post:
+      summary: Start bounded workflow or agent execution (supports Idempotency-Key)
+      responses:
+        '201': { description: Execution queued }
+  /executions/{id}/stream:
+    get:
+      summary: Server-Sent Events (SSE) execution trace stream
+      responses:
+        '200': { description: SSE stream }
+  /approvals/{id}/decision:
+    post:
+      summary: Approve or reject a pending human approval request (idempotent)
+      responses:
+        '200': { description: Decision recorded }
+  /usage/summary:
+    get:
+      summary: Tenant token/cost summary, quotas, and provider health
+      responses:
+        '200': { description: Usage summary }
+  /usage/billing/simulate-plan:
+    post:
+      summary: Simulate subscription plan upgrade/downgrade (no real payments)
+      responses:
+        '200': { description: Simulated invoice created }
+  /audit-logs:
+    get:
+      summary: Searchable tenant audit & security logs
+      responses:
+        '200': { description: Audit log records }

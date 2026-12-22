@@ -1,0 +1,19 @@
+{
+  "name": "agentsphere",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "services/api",
+    "services/worker",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=services/api run dev",
+    "dev:worker": "npm --workspace=services/worker run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "build": "npm --workspaces --if-present run build",
+    "test:api": "npm --workspace=services/api run test",
+    "test:web": "npm --workspace=apps/web run test"
+  }
+}
