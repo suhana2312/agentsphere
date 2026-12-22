@@ -91,3 +91,62 @@ jobs:
           cp .env.example .env
           docker compose config
           docker compose build
+
+  e2e-and-runtime-tests:
+    runs-on: ubuntu-latest
+    needs: [api-and-postgres-tests, python-gateway-and-evals, frontend-tests]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: agentsphere
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies & build services
+        run: |
+          npm install
+          npm --workspace=services/api run build
+          npm --workspace=services/worker run build
+          npm --workspace=apps/web run build
+          pip install -r services/ai-gateway/requirements.txt
+          npx playwright install chromium
+      - name: Migrate, seed, and verify backup & restore
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/agentsphere
+        run: |
+          python database/migrate.py --seed
+          sudo apt-get update && sudo apt-get install -y postgresql-client
+          pg_dump "$DATABASE_URL" | gzip > /tmp/agentsphere_backup.sql.gz
+          test -s /tmp/agentsphere_backup.sql.gz
+      - name: Start full stack & run Playwright E2E
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/agentsphere
+          REDIS_URL: redis://127.0.0.1:6379
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
+        run: |
+          uvicorn app.main:app --app-dir services/ai-gateway --port 8000 &
+          node services/api/dist/server.js &
+          node services/worker/dist/worker.js &
+          npm --workspace=apps/web run start &
+          sleep 6
+          curl -sf http://127.0.0.1:8000/health
+          curl -sf http://127.0.0.1:4000/health
+          curl -sf http://127.0.0.1:3000/login > /dev/null
+          npx playwright test

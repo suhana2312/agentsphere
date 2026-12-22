@@ -94,4 +94,38 @@ describe.skipIf(!RUN_DB_TESTS)('Capstone & PostgreSQL Integration Tests', () => 
       .set('Authorization', `Bearer ${tokenA}`);
     expect(afterLogout.status).toBe(401);
   });
+
+  it('enforces atomic concurrent quota reservations and immutable audit logs', async () => {
+    const { pool } = await import('../src/config/db');
+    const { reserveQuota } = await import('../src/services/quota.service');
+
+    // Set tight daily spend limit for Org B ($0.015) and reset used/reserved
+    const orgB = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2';
+    await pool.query(
+      `UPDATE usage_quotas
+       SET daily_spend_limit_usd = 0.0150, used_spend_today_usd = 0, reserved_spend_usd = 0
+       WHERE tenant_id = $1`,
+      [orgB]
+    );
+
+    // Fire 3 concurrent $0.01 reservations; only 1 should succeed (0.01 <= 0.015, 0.02 > 0.015)
+    const results = await Promise.all([
+      reserveQuota(orgB, 100, 0.01),
+      reserveQuota(orgB, 100, 0.01),
+      reserveQuota(orgB, 100, 0.01),
+    ]);
+    const allowedCount = results.filter((r) => r.allowed).length;
+    expect(allowedCount).toBe(1);
+
+    // Reset quota
+    await pool.query(
+      `UPDATE usage_quotas
+       SET daily_spend_limit_usd = 5.0000, reserved_tokens = 0, reserved_spend_usd = 0
+       WHERE tenant_id = $1`,
+      [orgB]
+    );
+
+    // Verify audit_logs immutability trigger blocks DELETE
+    await expect(pool.query('DELETE FROM audit_logs')).rejects.toThrow(/append-only/i);
+  });
 });
