@@ -21,7 +21,10 @@ export const env = {
     process.env.SERVICE_AUTH_SECRET || 'dev_service_auth_secret_change_in_prod',
   webhookSigningSecret:
     process.env.WEBHOOK_SIGNING_SECRET || 'dev_webhook_secret_change_in_prod',
-  aiGatewayUrl: process.env.AI_GATEWAY_URL || 'http://127.0.0.1:8000',
+  aiGatewayUrl: (() => {
+    const raw = process.env.AI_GATEWAY_URL || 'http://127.0.0.1:8000';
+    return raw.startsWith('http') ? raw : `http://${raw}`;
+  })(),
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:3000',
   uploadDir:
     process.env.UPLOAD_DIR ||

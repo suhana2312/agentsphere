@@ -23,7 +23,9 @@ services:
         fromService:
           type: web
           name: agentsphere-ai-gateway
-          property: url
+          property: hostport
+      - key: CORS_ORIGIN
+        value: https://agentsphere-eta.vercel.app
       - key: JWT_ACCESS_SECRET
         generateValue: true
       - key: JWT_REFRESH_SECRET
