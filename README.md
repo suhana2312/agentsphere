@@ -2,6 +2,12 @@
 
 AgentSphere is a full-stack, multi-tenant SaaS platform built with **Next.js App Router**, **Express.js (TypeScript)**, **FastAPI (Python 3)**, **PostgreSQL**, and **Redis + BullMQ**.
 
+## Live Public Deployment
+- **Live Web App (Vercel):** https://agentsphere-eta.vercel.app
+- **Live Core API (Render):** https://agentsphere-api-16lr.onrender.com/api/v1
+- **Live Swagger API Docs:** https://agentsphere-api-16lr.onrender.com/api/docs
+- **Live AI Gateway (Render):** https://agentsphere-ai-gateway.onrender.com
+
 ## Architecture & Service Ports
 - **Frontend (`apps/web`)**: Next.js 15 + Tailwind CSS + TanStack Query + Zod (`:3000`)
 - **Core API (`services/api`)**: Express.js REST API, RBAC (5 roles), AES-256-GCM secrets, Swagger UI at `/api/docs` (`:4000`)
