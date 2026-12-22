@@ -1,0 +1,64 @@
+services:
+  - type: web
+    name: agentsphere-api
+    runtime: node
+    plan: free
+    rootDir: services/api
+    buildCommand: npm install && npm run build
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agentsphere-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: agentsphere-redis
+          property: connectionString
+      - key: AI_GATEWAY_URL
+        fromService:
+          type: web
+          name: agentsphere-ai-gateway
+          property: url
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_MASTER_KEY
+        generateValue: true
+      - key: SERVICE_AUTH_SECRET
+        generateValue: true
+
+  - type: web
+    name: agentsphere-ai-gateway
+    runtime: python
+    plan: free
+    rootDir: services/ai-gateway
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: agentsphere-db
+          property: connectionString
+      - key: SERVICE_AUTH_SECRET
+        fromService:
+          type: web
+          name: agentsphere-api
+          envVarKey: SERVICE_AUTH_SECRET
+
+  - type: redis
+    name: agentsphere-redis
+    plan: free
+    ipAllowList: []
+
+databases:
+  - name: agentsphere-db
+    plan: free
+    databaseName: agentsphere
+    user: agentsphere
